@@ -1,0 +1,48 @@
+/* TruthLens — Global styles (Editorial / Magazine theme) */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  /* Palette */
+  --bg:              #f5f3ee;   /* warm cream/newsprint */
+  --surface:         #ffffff;
+  --ink:             #111111;   /* near-black */
+  --ink-secondary:   #333333;
+  --ink-muted:       #777777;
+  --ink-placeholder: #aaaaaa;
+  --border-light:    #d6d3cc;
+
+  /* Typography */
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Inter', sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background: var(--bg);
+  min-height: 100vh;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar        { width: 5px; height: 5px; }
+::-webkit-scrollbar-track  { background: var(--bg); }
+::-webkit-scrollbar-thumb  { background: var(--border-light); border-radius: 0; }
+::-webkit-scrollbar-thumb:hover { background: var(--ink-muted); }
+
+/* Selection */
+::selection { background: var(--ink); color: var(--bg); }
+
+button { cursor: pointer; font-family: inherit; }
