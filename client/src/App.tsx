@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import type { JSX } from 'react'
 import './App.css'
 import type { Verdict, InputTab, Analysis, HistoryEntry, VerdictMeta } from './types'
-import { getScoreColor, timeAgo, loadHistory, saveHistory } from './utils'
+import { getScoreColor, timeAgo } from './utils'
 
 // ─── Constants ────────────────────────────────────────────
 
@@ -323,10 +323,17 @@ export default function App(): JSX.Element {
   const [result, setResult]       = useState<Analysis | null>(null)
   const [lastInput, setLastInput] = useState<string>('')
   const [error, setError]         = useState<string | null>(null)
-  const [history, setHistory]     = useState<HistoryEntry[]>(loadHistory)
+  const [history, setHistory]     = useState<HistoryEntry[]>([])
   const [histOpen, setHistOpen]   = useState<boolean>(false)
 
   const steps = tab === 'url' ? URL_STEPS : TEXT_STEPS
+
+  useEffect(() => {
+    fetch(`${SERVER}/api/history`)
+      .then(r => r.json())
+      .then((d: { success: boolean; history: HistoryEntry[] }) => { if (d.success && Array.isArray(d.history)) setHistory(d.history) })
+      .catch(() => { /* history unavailable — silently skip */ })
+  }, [])
 
   useEffect(() => {
     if (!loading) { setStep(0); return }
@@ -334,18 +341,26 @@ export default function App(): JSX.Element {
     return () => clearInterval(id)
   }, [loading, steps.length])
 
-  function addToHistory(analysis: Analysis, inputText: string, inputType: InputTab): void {
-    const entry: HistoryEntry = {
-      id: Date.now(),
-      timestamp: new Date().toISOString(),
-      inputText: inputText.slice(0, 100),
+  async function addToHistory(analysis: Analysis, inputText: string, inputType: InputTab): Promise<void> {
+    const entry = {
+      timestamp:        new Date().toISOString(),
+      inputText:        inputText.slice(0, 100),
       inputType,
-      verdict: analysis.verdict,
+      verdict:          analysis.verdict,
       credibility_score: analysis.credibility_score,
-      topic_category: analysis.topic_category ?? '',
+      topic_category:   analysis.topic_category ?? '',
     }
-    const next = [entry, ...history].slice(0, 25)
-    setHistory(next); saveHistory(next)
+    try {
+      const res  = await fetch(`${SERVER}/api/history`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(entry),
+      })
+      const data = await res.json() as { success: boolean; id: string }
+      if (data.success) {
+        setHistory(prev => [{ ...entry, id: data.id }, ...prev].slice(0, 50))
+      }
+    } catch { /* history save failed — silently skip */ }
   }
 
   async function analyze(): Promise<void> {
@@ -363,7 +378,7 @@ export default function App(): JSX.Element {
       })
       const data = await res.json() as { success: boolean; analysis: Analysis; error?: string }
       if (!res.ok || !data.success) throw new Error(data.error ?? 'Analysis failed.')
-      setResult(data.analysis); addToHistory(data.analysis, input, tab)
+      setResult(data.analysis); void addToHistory(data.analysis, input, tab)
     } catch (err: unknown) {
       const msg = err instanceof TypeError
         ? 'Cannot reach server. Make sure backend is running on port 3002.'
@@ -494,7 +509,10 @@ export default function App(): JSX.Element {
         history={history} open={histOpen}
         onClose={() => setHistOpen(false)}
         onReload={handleHistoryReload}
-        onClear={() => { setHistory([]); saveHistory([]) }}
+        onClear={() => {
+          fetch(`${SERVER}/api/history`, { method: 'DELETE' }).catch(() => {})
+          setHistory([])
+        }}
       />
     </div>
   )

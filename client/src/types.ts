@@ -12,7 +12,7 @@ export interface Analysis {
 }
 
 export interface HistoryEntry {
-  id: number
+  id: string
   timestamp: string
   inputText: string
   inputType: InputTab

@@ -2,13 +2,17 @@
 // Express + Groq (Llama 3.3) — Text & URL analysis
 
 import 'dotenv/config'
+import dns from 'dns'
+dns.setServers(['8.8.8.8', '8.8.4.4'])
 import express, { Request, Response } from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
 import rateLimit from 'express-rate-limit'
 import Groq from 'groq-sdk'
+import mongoose from 'mongoose'
 import { analyzeTextSchema, analyzeUrlSchema } from './lib/schemas'
 import { extractTextFromHTML } from './lib/html'
+import { HistoryModel } from './lib/history.model'
 
 // ─── Types ────────────────────────────────────────────────
 
@@ -37,7 +41,7 @@ app.use(helmet({ crossOriginResourcePolicy: false }))
 // CORS
 app.use(cors({
   origin: ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:3000'],
-  methods: ['GET', 'POST'],
+  methods: ['GET', 'POST', 'DELETE'],
   credentials: true,
 }))
 
@@ -164,9 +168,68 @@ app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ status: 'ok', service: 'TruthLens API', model: 'llama-3.3-70b-versatile' })
 })
 
+// ─── History routes ───────────────────────────────────────
+
+app.get('/api/history', async (_req: Request, res: Response) => {
+  try {
+    const entries = await HistoryModel.find().sort({ _id: -1 }).limit(50).lean()
+    const mapped  = entries.map(e => ({
+      id:               String(e._id),
+      timestamp:        e.timestamp,
+      inputText:        e.inputText,
+      inputType:        e.inputType,
+      verdict:          e.verdict,
+      credibility_score: e.credibility_score,
+      topic_category:   e.topic_category,
+    }))
+    res.json({ success: true, history: mapped })
+  } catch {
+    res.status(500).json({ success: false, error: 'Failed to load history.' })
+  }
+})
+
+app.post('/api/history', async (req: Request, res: Response) => {
+  try {
+    const { timestamp, inputText, inputType, verdict, credibility_score, topic_category } = req.body as {
+      timestamp: string; inputText: string; inputType: 'text' | 'url'
+      verdict: Verdict; credibility_score: number; topic_category: string
+    }
+    const entry = await HistoryModel.create({ timestamp, inputText, inputType, verdict, credibility_score, topic_category })
+    res.json({ success: true, id: entry.id as string })
+  } catch {
+    res.status(500).json({ success: false, error: 'Failed to save history entry.' })
+  }
+})
+
+app.delete('/api/history', async (_req: Request, res: Response) => {
+  try {
+    await HistoryModel.deleteMany({})
+    res.json({ success: true })
+  } catch {
+    res.status(500).json({ success: false, error: 'Failed to clear history.' })
+  }
+})
+
 // ─── Start ────────────────────────────────────────────────
 
-app.listen(PORT, () => {
-  console.log(`\nTruthLens server running on http://localhost:${PORT}`)
-  console.log(`Groq API key configured: ${process.env['GROQ_API_KEY'] ? 'YES ✓' : 'NO — set GROQ_API_KEY in .env'}\n`)
-})
+const MONGO_URI = process.env['MONGODB_URI'] ?? ''
+
+async function start(): Promise<void> {
+  if (MONGO_URI) {
+    try {
+      await mongoose.connect(MONGO_URI)
+      console.log('MongoDB connected ✓')
+    } catch (err) {
+      console.error('MongoDB connection failed:', (err as Error).message)
+    }
+  } else {
+    console.warn('MONGODB_URI not set — history will not persist across restarts.')
+  }
+
+  app.listen(PORT, () => {
+    console.log(`\nTruthLens server running on http://localhost:${PORT}`)
+    console.log(`Groq API key configured: ${process.env['GROQ_API_KEY'] ? 'YES ✓' : 'NO — set GROQ_API_KEY in .env'}\n`)
+  })
+}
+
+start()
