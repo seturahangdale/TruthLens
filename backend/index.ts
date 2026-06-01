@@ -40,7 +40,7 @@ app.use(helmet({ crossOriginResourcePolicy: false }))
 
 // CORS
 app.use(cors({
-  origin: ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:3000'],
+  origin: ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:3000', /\.vercel\.app$/],
   methods: ['GET', 'POST', 'DELETE'],
   credentials: true,
 }))

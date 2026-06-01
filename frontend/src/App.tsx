@@ -8,7 +8,7 @@ import { getScoreColor, timeAgo } from './utils'
 
 // ─── Constants ────────────────────────────────────────────
 
-const SERVER = 'http://localhost:3002'
+const SERVER = 'https://truthlens-production-8037.up.railway.app'
 
 interface Example { label: string; text: string }
 
